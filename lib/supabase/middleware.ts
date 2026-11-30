@@ -41,9 +41,11 @@ export async function updateSession(request: NextRequest) {
     const roleRoutes: Record<string, string> = {
       preventista: "/preventista/dashboard",
       encargado_armado: "/armado/dashboard",
+      supervisor_armado: "/supervisor-armado/dashboard",
       repartidor: "/repartidor/dashboard",
       cliente: "/cliente/dashboard",
       administrativo: "/admin/dashboard",
+      venta_directa: "/venta-directa/dashboard",
     }
 
     const url = request.nextUrl.clone()
