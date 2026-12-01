@@ -350,50 +350,37 @@ class ReportsService {
       }
     })
 
-    // Get order ratings with their associated order IDs and routes
-    // First, get route_orders to map orders to drivers
+    // Rating por repartidor: se trae todo en una sola query con embed anidado
+    // (route_orders -> routes -> driver_id, y route_orders -> orders -> order_ratings).
+    // ⚠️ Antes se armaba un array con un order_id por cada stop del mes y se
+    // mandaba entero en un .in("order_id", orderIds) — con suficiente volumen
+    // de rutas (ej. ~1250 ids en un mes normal) la URL supera los límites de
+    // PostgREST/el gateway y la query vuelve "400 Bad Request", rompiendo todo
+    // el reporte. El embed evita por completo tener que listar IDs.
     const routeIds = routes?.map((r) => r.id).filter(Boolean) || []
-    
+
     if (routeIds.length > 0) {
       const routeOrdersData = await fetchAllRows(({ from, to }) =>
         this.supabase
           .from("route_orders")
-          .select("order_id, route_id, routes!inner(driver_id)")
+          .select("order_id, route_id, routes!inner(driver_id), orders(order_ratings(driver_rating))")
           .in("route_id", routeIds)
           .range(from, to),
       )
 
-      // Create a map of order_id -> driver_id
-      const orderToDriverMap = new Map<string, string>()
       routeOrdersData.forEach((ro: any) => {
-        if (ro.routes?.driver_id) {
-          orderToDriverMap.set(ro.order_id, ro.routes.driver_id)
+        const driverId = ro.routes?.driver_id
+        if (!driverId) return
+        const existing = driverPerformanceMap.get(driverId)
+        if (!existing) return
+
+        const ratingRow = Array.isArray(ro.orders?.order_ratings)
+          ? ro.orders.order_ratings[0]
+          : ro.orders?.order_ratings
+        if (ratingRow?.driver_rating) {
+          existing.ratings.push(ratingRow.driver_rating)
         }
       })
-
-      // Get ratings for these orders
-      const orderIds = Array.from(orderToDriverMap.keys())
-      if (orderIds.length > 0) {
-        const ratingsData = await fetchAllRows(({ from, to }) =>
-          this.supabase
-            .from("order_ratings")
-            .select("order_id, driver_rating")
-            .in("order_id", orderIds)
-            .not("driver_rating", "is", null)
-            .range(from, to),
-        )
-
-        // Map ratings to drivers
-        ratingsData?.forEach((rating: any) => {
-          const driverId = orderToDriverMap.get(rating.order_id)
-          if (driverId && rating.driver_rating) {
-            const existing = driverPerformanceMap.get(driverId)
-            if (existing) {
-              existing.ratings.push(rating.driver_rating)
-            }
-          }
-        })
-      }
     }
 
     // Build driver performance array
