@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { ArrowLeft, MapPin, Package, Clock, Calendar, User, Navigation, CheckCircle, Truck, Wallet } from "lucide-react"
+import { ArrowLeft, MapPin, Package, Clock, Calendar, User, Navigation, CheckCircle, Truck, Wallet, AlertTriangle } from "lucide-react"
 import { RouteMapView } from "@/components/admin/route-map-view"
 import { CancelRouteButton } from "@/components/admin/cancel-route-button"
 import { RouteStopsList } from "@/components/admin/route-stops-list"
@@ -462,6 +462,16 @@ export default async function AdminRouteDetailPage({ params }: { params: Promise
             const expected = Number(cashClosure.total_expected) || 0
             const pending = expected - routeCollected
 
+            // Comparación contra lo que muestran HOY los pedidos (no el cierre
+            // congelado): si alguien corrige la forma de pago de un pedido
+            // después de cerrada la ruta, o si el cobro de un pedido no llegó
+            // a la cuenta corriente al momento del cierre, estos dos totales
+            // dejan de coincidir. Avisamos en vez de dejar que se note solo
+            // comparando los dos bloques de abajo a ojo.
+            const livePaymentTotal = Object.values(paymentBreakdown).reduce((s, v) => s + Number(v), 0)
+            const liveTotalCollected = livePaymentTotal + debtCollectedTotal
+            const liveVsClosureDiff = liveTotalCollected - totalToSettle
+
             const methodRows = [
               ["Efectivo", cashClosure.cash_collected],
               ["Transferencia", cashClosure.transfer_collected],
@@ -517,6 +527,27 @@ export default async function AdminRouteDetailPage({ params }: { params: Promise
                     </p>
                   )}
 
+                  {Math.abs(liveVsClosureDiff) > 0.5 && (
+                    <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-sm">
+                      <p className="font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        Los números cambiaron después de cerrar esta ruta
+                      </p>
+                      <p className="text-amber-800/90 dark:text-amber-300/90 mt-1">
+                        Según lo que figura HOY en los pedidos, se cobraron ${liveTotalCollected.toFixed(2)},
+                        pero el cierre de abajo (foto de ese momento) registró ${totalToSettle.toFixed(2)}
+                        {" "}— una diferencia de ${Math.abs(liveVsClosureDiff).toFixed(2)}. Suele pasar cuando el
+                        cobro de un pedido no llegó a tiempo a la cuenta corriente al cerrar la ruta (revisá
+                        {" "}
+                        <Link href="/admin/orders/cobros-sin-sincronizar" className="underline font-medium">
+                          Cobros sin sincronizar
+                        </Link>
+                        ), o cuando se corrigió la forma de pago de un pedido más tarde. El &quot;Arqueo por
+                        método&quot; de abajo NO se actualiza solo: es lo que el repartidor rindió ese día.
+                      </p>
+                    </div>
+                  )}
+
                   {methodRows.length > 0 && (() => {
                     // Los cierres previos al fix del desglose sólo tenían baldes
                     // para efectivo/transferencia/tarjeta y usaban el método
@@ -528,7 +559,10 @@ export default async function AdminRouteDetailPage({ params }: { params: Promise
                     const unaccounted = totalToSettle - methodsSum
                     return (
                     <div>
-                      <p className="text-sm font-medium mb-2">Arqueo por método</p>
+                      <p className="text-sm font-medium">Arqueo por método</p>
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Foto de lo que el repartidor rindió al cerrar la ruta. No se actualiza después.
+                      </p>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
                         {methodRows.map(([label, amount]) => (
                           <div key={label} className="flex flex-col p-2 rounded-md bg-muted/50">
@@ -607,6 +641,9 @@ export default async function AdminRouteDetailPage({ params }: { params: Promise
                 <Card className="md:col-span-2">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium">Desglose por Método de Pago</CardTitle>
+                    <CardDescription className="text-xs">
+                      Calculado ahora mismo con los datos actuales de cada pedido (no es el arqueo congelado de arriba).
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">

@@ -7,6 +7,7 @@ import type {
   PaymentMethod
 } from "@/lib/types/database"
 import { getLocalDateString } from "@/lib/utils/dates"
+import { fetchAllRows } from "@/lib/utils/supabase-pagination"
 
 interface CreateMovementParams {
   customerId: string
@@ -60,6 +61,18 @@ interface CreateCashClosureParams {
     paymentMethod: PaymentMethod
   }>
   notes?: string
+}
+
+/** Pedido entregado y cobrado en el momento, cuyo cobro nunca quedó asentado en order_payments. */
+export interface UnsyncedDeliveryPayment {
+  orderId: string
+  orderNumber: string
+  customerId: string
+  customerName: string
+  amountPaid: number
+  totalPaid: number
+  missingAmount: number
+  deliveredAt: string | null
 }
 
 /** Un pedido viejo, ya entregado, que todavía tiene saldo pendiente. */
@@ -935,6 +948,55 @@ export class AccountMovementsService {
 
     if (error && error.code !== "PGRST116") throw error
     return data
+  }
+
+  /**
+   * Detecta pedidos entregados y cobrados (orders.amount_paid > 0,
+   * was_collected_on_delivery = true) donde order_payments.total_paid quedó
+   * por debajo de lo realmente cobrado. Pasa cuando el guardado del cobro en
+   * la entrega falla a mitad de camino (ej. el repartidor se quedó sin señal
+   * justo después de marcar la entrega): el pedido queda bien marcado como
+   * entregado/cobrado, pero el pago nunca llegó a la cuenta corriente ni a
+   * order_payments — y el pedido sigue figurando como deuda pendiente/vencida
+   * sin que nadie lo note.
+   *
+   * No compara contra customer_account_movements por order_id (eso exigiría
+   * un .in() con un ID por pedido entregado, que con suficiente volumen tira
+   * 400 — el mismo bug que ya tuvimos en el reporte de Entregas). Comparar
+   * directo amount_paid vs order_payments.total_paid evita ese problema y
+   * además es la señal correcta: una vez que se corrige order_payments, el
+   * pedido deja de aparecer acá.
+   */
+  async findUnsyncedDeliveryPayments(lookbackDays = 60): Promise<UnsyncedDeliveryPayment[]> {
+    const since = new Date()
+    since.setDate(since.getDate() - lookbackDays)
+
+    const rows = await fetchAllRows(({ from, to }) =>
+      this.supabase
+        .from("order_payments")
+        .select(
+          "order_id, total_paid, orders!inner(order_number, customer_id, amount_paid, delivered_at, was_collected_on_delivery, status, customers(commercial_name))",
+        )
+        .eq("orders.status", "ENTREGADO")
+        .eq("orders.was_collected_on_delivery", true)
+        .gt("orders.amount_paid", 0)
+        .gte("orders.delivered_at", since.toISOString())
+        .range(from, to),
+    )
+
+    return rows
+      .map((r: any) => ({
+        orderId: r.order_id,
+        orderNumber: r.orders.order_number,
+        customerId: r.orders.customer_id,
+        customerName: r.orders.customers?.commercial_name || "—",
+        amountPaid: Number(r.orders.amount_paid) || 0,
+        totalPaid: Number(r.total_paid) || 0,
+        deliveredAt: r.orders.delivered_at,
+        missingAmount: (Number(r.orders.amount_paid) || 0) - (Number(r.total_paid) || 0),
+      }))
+      .filter((r) => r.missingAmount > 0.5)
+      .sort((a, b) => b.missingAmount - a.missingAmount)
   }
 
   /**

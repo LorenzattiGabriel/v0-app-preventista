@@ -7,6 +7,7 @@ import { BarChart3, MapPin, Package, Truck, Users, FileText, Building2, Settings
 import { createDelayedOrdersService } from "@/lib/services/delayedOrdersService"
 import { createProductsService } from "@/lib/services/productsService"
 import { createCustomerStatsService, DEFAULT_INACTIVE_DAYS, DEFAULT_OLD_DEBT_DAYS } from "@/lib/services/customerStatsService"
+import { createAccountMovementsService } from "@/lib/services/accountMovementsService"
 import { getLocalDateString, getLocalTomorrowDateString } from "@/lib/utils/dates"
 import { LogoutButton } from "@/components/logout-button"
 import { RatingsMetrics } from "@/components/admin/ratings-metrics"
@@ -103,6 +104,12 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
   const customerStatsService = createCustomerStatsService(supabase)
   const customerAlerts = await customerStatsService.getAlerts(DEFAULT_INACTIVE_DAYS, DEFAULT_OLD_DEBT_DAYS)
 
+  // Pedidos entregados/cobrados cuyo pago nunca quedó reflejado en
+  // order_payments (falla de conexión del repartidor al confirmar entrega).
+  const accountMovementsService = createAccountMovementsService(supabase)
+  const unsyncedPayments = await accountMovementsService.findUnsyncedDeliveryPayments(60)
+  const unsyncedTotal = unsyncedPayments.reduce((sum, u) => sum + u.missingAmount, 0)
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b bg-background">
@@ -191,6 +198,25 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
                 <CardContent>
                   <div className="text-2xl font-bold">Ver</div>
                   <p className="text-xs text-muted-foreground">Rankings, nuevos y composición</p>
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/admin/orders/cobros-sin-sincronizar">
+              <Card className={`h-full transition-colors hover:bg-muted/50 ${unsyncedPayments.length > 0 ? "border-amber-400 bg-amber-50/80 dark:bg-amber-950/30" : ""}`}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Cobros sin sincronizar</CardTitle>
+                  <AlertTriangle className={`h-4 w-4 ${unsyncedPayments.length > 0 ? "text-amber-600" : "text-muted-foreground"}`} />
+                </CardHeader>
+                <CardContent>
+                  <div className={`text-2xl font-bold ${unsyncedPayments.length > 0 ? "text-amber-700" : ""}`}>
+                    {unsyncedPayments.length}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {unsyncedPayments.length > 0
+                      ? `$${unsyncedTotal.toLocaleString("es-AR", { maximumFractionDigits: 0 })} cobrados en la entrega, sin asentar`
+                      : "Pedidos entregados y cobrados, al día"}
+                  </p>
                 </CardContent>
               </Card>
             </Link>

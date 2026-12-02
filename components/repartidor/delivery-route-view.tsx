@@ -1001,6 +1001,26 @@ export function DeliveryRouteView({ route, userId, today, depot, hasActiveRoute 
             `${wasCollected ? ` (cobro de $${collectedAmountNum.toFixed(2)})` : ""}. ` +
             `Avisale al administrador para que lo cargue a mano.`,
         )
+
+        // 🆕 El admin no siempre se entera por el repartidor: dejamos la falla
+        // asentada en el historial del pedido (la ve en /admin/orders/[id]) y
+        // además aparece sola en la alerta "Cobros sin sincronizar" del
+        // dashboard admin, que no depende de que nadie avise nada.
+        try {
+          await supabase.from("order_history").insert({
+            order_id: selectedOrder.id,
+            previous_status: "ENTREGADO",
+            new_status: "ENTREGADO",
+            changed_by: userId,
+            change_reason:
+              `⚠️ Error de sincronización: el pedido se entregó` +
+              `${wasCollected ? ` y se cobró $${collectedAmountNum.toFixed(2)}` : ""}` +
+              ` pero no se pudo registrar en la cuenta corriente. Revisar y corregir manualmente.` +
+              ` (${accountError instanceof Error ? accountError.message : String(accountError)})`,
+          })
+        } catch (historyError) {
+          console.error("[repartidor] Error dejando constancia en el historial:", historyError)
+        }
       }
 
       // Create history entry
