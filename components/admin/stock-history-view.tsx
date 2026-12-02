@@ -38,7 +38,7 @@ import {
   ChevronRight
 } from "lucide-react"
 import type { StockMovementType, StockMovementWithUser } from "@/lib/types/database"
-import { getLocalDateString } from "@/lib/utils/dates"
+import { getLocalDateString, formatDateDisplay, formatTimeLocal } from "@/lib/utils/dates"
 
 interface StockHistoryViewProps {
   users: Array<{ id: string; full_name: string }>
@@ -395,13 +395,10 @@ export function StockHistoryView({ users, products }: StockHistoryViewProps) {
                     {movements.map((m) => (
                       <TableRow key={m.id}>
                         <TableCell className="whitespace-nowrap">
-                          {new Date(m.created_at).toLocaleDateString("es-AR")}
+                          {formatDateDisplay(m.created_at)}
                           <br />
                           <span className="text-xs text-muted-foreground">
-                            {new Date(m.created_at).toLocaleTimeString("es-AR", { 
-                              hour: "2-digit", 
-                              minute: "2-digit" 
-                            })}
+                            {formatTimeLocal(m.created_at)}
                           </span>
                         </TableCell>
                         <TableCell>

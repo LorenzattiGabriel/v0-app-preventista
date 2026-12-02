@@ -8,6 +8,7 @@ import { ArrowLeft, Truck, Package, CheckCircle, Clock, AlertTriangle } from "lu
 import { OrderRatingForm } from "@/components/cliente/order-rating-form"
 import { WhatsAppSupportButton } from "@/components/cliente/whatsapp-support-button"
 import { Separator } from "@/components/ui/separator"
+import { formatDateDisplay, formatTimeLocal } from "@/lib/utils/dates"
 import { getClientOrderStatusLabel, getClientOrderStatusColor, isOrderInTransit } from "@/lib/utils/client-order-status"
 
 export default async function ClienteOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -136,11 +137,7 @@ export default async function ClienteOrderDetailPage({ params }: { params: Promi
                   <div>
                     <span className="font-medium">Entregado el:</span>
                     <p className="text-muted-foreground">
-                      {new Date(order.delivered_at).toLocaleDateString("es-AR")}{" "}
-                      {new Date(order.delivered_at).toLocaleTimeString("es-AR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatDateDisplay(order.delivered_at)} {formatTimeLocal(order.delivered_at)}
                     </p>
                   </div>
                 )}

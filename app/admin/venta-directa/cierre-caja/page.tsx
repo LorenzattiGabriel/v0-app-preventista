@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table"
 import Link from "next/link"
 import { ArrowLeft, ChevronLeft, ChevronRight, Wallet, Store } from "lucide-react"
-import { getLocalDateString } from "@/lib/utils/dates"
+import { getLocalDateString, formatTimeLocal } from "@/lib/utils/dates"
 import { CierreCajaPrintButton } from "@/components/admin/cierre-caja-print-button"
 import { QuickCollectDebtDialog } from "@/components/admin/quick-collect-debt-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -268,7 +268,7 @@ export default async function CierreCajaVentaDirectaPage({
                       {sales.map((s) => (
                         <TableRow key={s.id}>
                           <TableCell className="text-muted-foreground">
-                            {new Date(s.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
+                            {formatTimeLocal(s.created_at)}
                           </TableCell>
                           <TableCell>
                             <Link href={`/admin/orders/${s.id}`} className="text-blue-600 hover:underline">

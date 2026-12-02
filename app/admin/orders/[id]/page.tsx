@@ -23,6 +23,7 @@ import { VoidSaleButton } from "@/components/admin/void-sale-button"
 import { CreditNoteDialog } from "@/components/admin/credit-note-dialog"
 import { DownloadOrderReceiptButton } from "@/components/admin/download-order-receipt-button"
 import { EditPaymentMethodDialog } from "@/components/admin/edit-payment-method-dialog"
+import { formatTimeLocal, formatDateDisplay, formatDateTimeLocal } from "@/lib/utils/dates"
 
 export default async function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -350,11 +351,8 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                         {/* Delivery Date/Time */}
                         {order.delivered_at && (
                           <div className="text-xs text-green-700 dark:text-green-300 text-center pt-2 border-t border-green-200 dark:border-green-800">
-                            Entregado el {new Date(order.delivered_at).toLocaleDateString("es-AR")} a las{" "}
-                            {new Date(order.delivered_at).toLocaleTimeString("es-AR", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            Entregado el {formatDateDisplay(order.delivered_at)} a las{" "}
+                            {formatTimeLocal(order.delivered_at)}
                           </div>
                         )}
                       </div>
@@ -549,7 +547,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                               <Badge>{h.new_status}</Badge>
                             </div>
                             <p className="text-sm text-muted-foreground">
-                              {new Date(h.created_at).toLocaleString("es-AR")}
+                              {formatDateTimeLocal(h.created_at)}
                             </p>
                             <p className="text-sm">
                               Por: {h.profiles?.full_name} ({h.profiles?.role})
@@ -631,7 +629,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                     <p className="text-xs text-muted-foreground">{order.assembled_profile.email}</p>
                     {order.assembly_completed_at && (
                       <p className="text-xs text-muted-foreground">
-                        Completado: {new Date(order.assembly_completed_at).toLocaleString("es-AR")}
+                        Completado: {formatDateTimeLocal(order.assembly_completed_at)}
                       </p>
                     )}
                   </CardContent>
@@ -681,7 +679,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                     <p className="text-xs text-muted-foreground">{order.delivered_profile.email}</p>
                     {order.delivered_at && (
                       <p className="text-xs text-muted-foreground">
-                        Entregado: {new Date(order.delivered_at).toLocaleString("es-AR")}
+                        Entregado: {formatDateTimeLocal(order.delivered_at)}
                       </p>
                     )}
                     {order.payment_collected && (
@@ -754,11 +752,8 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                     </div>
                     
                     <div className="pt-2 text-xs text-muted-foreground text-center">
-                      Calificado el {new Date(rating.created_at).toLocaleDateString("es-AR")} a las{" "}
-                      {new Date(rating.created_at).toLocaleTimeString("es-AR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      Calificado el {formatDateDisplay(rating.created_at)} a las{" "}
+                      {formatTimeLocal(rating.created_at)}
                     </div>
                   </CardContent>
                 </Card>

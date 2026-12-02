@@ -9,6 +9,7 @@ import { LogoutButton } from "@/components/logout-button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RepartidorRoutesFilter } from "@/components/repartidor/repartidor-routes-filter"
 import { RouteCard } from "@/components/repartidor/route-card"
+import { formatTimeLocal } from "@/lib/utils/dates"
 
 interface SearchParams {
   selected_date?: string
@@ -340,7 +341,7 @@ console.log("collectedToday", collectedToday)
                       <Clock className="h-3 w-3 text-primary" /> INICIO
                     </div>
                     <div className="font-bold text-base truncate leading-tight text-foreground">
-                      {inProgressRoute.actual_start_time ? new Date(inProgressRoute.actual_start_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--'}
+                      {inProgressRoute.actual_start_time ? formatTimeLocal(inProgressRoute.actual_start_time) : '--:--'}
                     </div>
                   </div>
                 </div>

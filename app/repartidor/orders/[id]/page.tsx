@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { ArrowLeft, MapPin, Camera, User, Calendar, CreditCard, CheckCircle2 } from "lucide-react"
+import { formatDateDisplay, formatTimeLocal } from "@/lib/utils/dates"
 
 export default async function RepartidorOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -212,7 +213,7 @@ export default async function RepartidorOrderDetailPage({ params }: { params: Pr
                       <div>
                         <p className="text-xs text-muted-foreground">Fecha de Entrega</p>
                         <p className="font-medium">
-                          {new Date(order.delivered_at).toLocaleDateString("es-AR", {
+                          {formatDateDisplay(order.delivered_at, {
                             weekday: "long",
                             year: "numeric",
                             month: "long",
@@ -220,10 +221,7 @@ export default async function RepartidorOrderDetailPage({ params }: { params: Pr
                           })}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {new Date(order.delivered_at).toLocaleTimeString("es-AR", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                          {formatTimeLocal(order.delivered_at)}
                         </p>
                       </div>
                     </div>

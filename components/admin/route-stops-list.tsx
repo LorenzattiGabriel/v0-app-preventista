@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { CheckCircle, Clock, Info, MapPin, Package, Receipt, Search } from "lucide-react"
+import { formatDateTimeLocal, formatTimeLocal } from "@/lib/utils/dates"
 
 type StopFilter = "pendientes" | "entregados" | "todos"
 
@@ -198,7 +199,7 @@ export function RouteStopsList({ orders, statusLabels }: RouteStopsListProps) {
                         )}
                         {order.delivered_at && (
                           <p className="text-muted-foreground">
-                            {new Date(order.delivered_at).toLocaleString("es-AR")}
+                            {formatDateTimeLocal(order.delivered_at)}
                           </p>
                         )}
                         {order.delivery_photo_url && (
@@ -254,10 +255,7 @@ export function RouteStopsList({ orders, statusLabels }: RouteStopsListProps) {
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
                         <Clock className="h-3 w-3" />
                         Llegada estimada:{" "}
-                        {new Date(routeOrder.estimated_arrival_time).toLocaleTimeString("es-AR", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                        {formatTimeLocal(routeOrder.estimated_arrival_time)}
                       </div>
                     )}
                   </div>
