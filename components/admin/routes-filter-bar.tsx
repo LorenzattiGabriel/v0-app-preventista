@@ -4,6 +4,13 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation"
 import { useCallback, useTransition } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Search, X } from "lucide-react"
 
 const STATUS_OPTIONS = [
@@ -16,9 +23,10 @@ const STATUS_OPTIONS = [
 
 interface RoutesFilterBarProps {
   totalCount: number
+  localities: string[]
 }
 
-export function RoutesFilterBar({ totalCount }: RoutesFilterBarProps) {
+export function RoutesFilterBar({ totalCount, localities }: RoutesFilterBarProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -27,6 +35,7 @@ export function RoutesFilterBar({ totalCount }: RoutesFilterBarProps) {
   const currentStatus = searchParams.get("status") ?? ""
   const currentSearch = searchParams.get("search") ?? ""
   const currentDate = searchParams.get("date") ?? ""
+  const currentLocality = searchParams.get("locality") ?? ""
 
   const updateParams = useCallback(
     (updates: Record<string, string>) => {
@@ -53,7 +62,7 @@ export function RoutesFilterBar({ totalCount }: RoutesFilterBarProps) {
     })
   }
 
-  const hasFilters = currentStatus || currentSearch || currentDate
+  const hasFilters = currentStatus || currentSearch || currentDate || currentLocality
 
   return (
     <div className="space-y-3">
@@ -95,6 +104,22 @@ export function RoutesFilterBar({ totalCount }: RoutesFilterBarProps) {
           value={currentDate}
           onChange={(e) => updateParams({ date: e.target.value })}
         />
+        <Select
+          value={currentLocality || "all"}
+          onValueChange={(v) => updateParams({ locality: v === "all" ? "" : v })}
+        >
+          <SelectTrigger className="sm:w-48">
+            <SelectValue placeholder="Localidad" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas las localidades</SelectItem>
+            {localities.map((loc) => (
+              <SelectItem key={loc} value={loc}>
+                {loc}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {hasFilters && (
           <Button variant="ghost" size="icon" onClick={clearAll} title="Limpiar filtros">
             <X className="h-4 w-4" />

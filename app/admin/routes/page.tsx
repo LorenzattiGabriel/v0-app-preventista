@@ -7,6 +7,7 @@ import Link from "next/link"
 import { ArrowLeft, MapPin, ChevronLeft, ChevronRight, Clock, Truck } from "lucide-react"
 import { RoutesFilterBar } from "@/components/admin/routes-filter-bar"
 import { Suspense } from "react"
+import { fetchAllRows } from "@/lib/utils/supabase-pagination"
 
 const PAGE_SIZE = 12
 
@@ -28,6 +29,7 @@ interface SearchParams {
   status?: string
   search?: string
   date?: string
+  locality?: string
   page?: string
 }
 
@@ -72,6 +74,24 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
     query = query.or(
       `route_code.ilike.%${params.search}%`
     )
+  }
+
+  // Filtro por localidad: una ruta no tiene localidad propia (es por pedido,
+  // vía customers.locality), así que primero resolvemos qué rutas tocan la
+  // localidad elegida y después filtramos la query principal por esos IDs.
+  // El filtro embebido necesita !inner en los dos niveles (orders y
+  // customers): sin !inner en customers, PostgREST ignora el filtro de
+  // locality y devuelve filas sin filtrar (se verificó contra datos reales).
+  if (params.locality) {
+    const localityRouteOrders = await fetchAllRows(({ from: f, to: t }) =>
+      supabase
+        .from("route_orders")
+        .select("route_id, orders!inner(customers!inner(locality))")
+        .eq("orders.customers.locality", params.locality)
+        .range(f, t),
+    )
+    const localityRouteIds = [...new Set(localityRouteOrders.map((ro: any) => ro.route_id))]
+    query = query.in("id", localityRouteIds.length > 0 ? localityRouteIds : ["00000000-0000-0000-0000-000000000000"])
   }
 
   const { data: routes, count } = await query.range(from, to)
@@ -182,11 +202,21 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
   const money = (n: number) =>
     `$${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
+  // Localidades para el dropdown del filtro. Universo acotado (decenas, no
+  // miles), se puede traer entero y deduplicar en memoria.
+  const allCustomerLocalities = await fetchAllRows(({ from: f, to: t }) =>
+    supabase.from("customers").select("locality").range(f, t),
+  )
+  const localities = [
+    ...new Set(allCustomerLocalities.map((c: any) => (c.locality || "").trim()).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b, "es"))
+
   const buildPageUrl = (p: number) => {
     const sp = new URLSearchParams()
     if (params.status) sp.set("status", params.status)
     if (params.search) sp.set("search", params.search)
     if (params.date) sp.set("date", params.date)
+    if (params.locality) sp.set("locality", params.locality)
     if (p > 1) sp.set("page", String(p))
     const qs = sp.toString()
     return `/admin/routes${qs ? `?${qs}` : ""}`
@@ -216,7 +246,7 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
           {/* Filtros */}
           <div className="bg-background rounded-xl border p-4 shadow-sm">
             <Suspense>
-              <RoutesFilterBar totalCount={totalCount} />
+              <RoutesFilterBar totalCount={totalCount} localities={localities} />
             </Suspense>
           </div>
 
@@ -337,7 +367,7 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
               <MapPin className="h-10 w-10 text-muted-foreground/40 mb-3" />
               <p className="font-medium text-muted-foreground">No hay rutas con esos filtros</p>
               <p className="text-sm text-muted-foreground/70 mt-1">
-                Probá cambiando el estado o la fecha
+                Probá cambiando el estado, la fecha o la localidad
               </p>
             </div>
           )}
