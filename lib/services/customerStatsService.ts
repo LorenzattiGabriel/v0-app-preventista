@@ -1,5 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js"
-import { getLocalDateString } from "@/lib/utils/dates"
+import { getLocalDateString, ARG_UTC_OFFSET } from "@/lib/utils/dates"
 
 export const CUSTOMER_STATS_PER_PAGE = 25
 export const DEFAULT_INACTIVE_DAYS = 15
@@ -230,7 +230,7 @@ class CustomerStatsService {
       this.supabase
         .from("customer_stats")
         .select("id", { count: "exact", head: true })
-        .gte("created_at", `${monthStart}T00:00:00`),
+        .gte("created_at", `${monthStart}T00:00:00.000${ARG_UTC_OFFSET}`),
       this.supabase.from("customer_stats").select("total_spent, delivered_count"),
     ])
 

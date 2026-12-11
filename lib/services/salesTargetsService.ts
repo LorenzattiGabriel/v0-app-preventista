@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createDirectSalesService } from "./directSalesService"
+import { ARG_UTC_OFFSET } from "@/lib/utils/dates"
 
 export type SalesTargetChannel = "venta_directa" | "preventista"
 export type SalesTargetScope = "general" | "individual"
@@ -41,13 +42,17 @@ export function monthToPeriod(input: Date | string): string {
   return `${input.getFullYear()}-${String(input.getMonth() + 1).padStart(2, "0")}-01`
 }
 
-/** Rango [from, to] de un mes dado un period_month 'YYYY-MM-01'. */
+/**
+ * Rango [from, to] de un mes dado un period_month 'YYYY-MM-01', en horario de
+ * Argentina (offset -03:00 explícito, no depende del huso del runtime — ver
+ * lib/utils/dates.ts). Sin esto, las ventas de las últimas horas del mes
+ * (21-24hs ART del último día) quedaban contadas en el mes siguiente.
+ */
 function monthRange(periodMonth: string): { from: Date; to: Date } {
-  const from = new Date(`${periodMonth}T00:00:00`)
-  const to = new Date(from)
-  to.setMonth(to.getMonth() + 1)
-  to.setDate(0)
-  to.setHours(23, 59, 59, 999)
+  const [y, m] = periodMonth.split("-").map(Number)
+  const from = new Date(`${periodMonth}T00:00:00.000${ARG_UTC_OFFSET}`)
+  const nextMonthFirstDay = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`
+  const to = new Date(new Date(`${nextMonthFirstDay}T00:00:00.000${ARG_UTC_OFFSET}`).getTime() - 1)
   return { from, to }
 }
 

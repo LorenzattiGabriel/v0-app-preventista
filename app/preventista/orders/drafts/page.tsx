@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
+import { ARG_UTC_OFFSET } from "@/lib/utils/dates"
 import { Button } from "@/components/ui/button"
 import { PlusCircle } from "lucide-react"
 import { GoBackButton } from "@/components/ui/go-back-button"
@@ -100,11 +101,11 @@ export default async function OrdersPage({
   }
 
   if (createdAtFrom) {
-    query = query.gte('created_at', `${createdAtFrom}T00:00:00`);
+    query = query.gte('created_at', `${createdAtFrom}T00:00:00.000${ARG_UTC_OFFSET}`);
   }
 
   if (createdAtTo) {
-    query = query.lte('created_at', `${createdAtTo}T23:59:59`);
+    query = query.lte('created_at', `${createdAtTo}T23:59:59.999${ARG_UTC_OFFSET}`);
   }
 
   if (totalMin) {

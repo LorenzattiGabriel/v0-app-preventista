@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
-import { subMonths, startOfMonth, endOfMonth } from "date-fns"
+import { getLocalDateString, getArgDayRange } from "@/lib/utils/dates"
 
 export default async function ReportsPage({
   searchParams,
@@ -22,9 +22,21 @@ export default async function ReportsPage({
 }) {
   const params = await searchParams
 
-  // Default to current month if no dates provided
-  const fromDate = params.from ? new Date(params.from) : startOfMonth(new Date())
-  const toDate = params.to ? new Date(params.to) : endOfMonth(new Date())
+  // Default a mes actual si no vinieron fechas por query param.
+  // ⚠️ new Date("2026-12-01") (string solo-fecha) SIEMPRE se interpreta como
+  // medianoche UTC, nunca como medianoche Argentina — y en Vercel (runtime
+  // UTC) eso corre el rango 3hs para atrás: un reporte "de diciembre" incluía
+  // las últimas 3hs de noviembre (hora ART) y se comía las últimas 3hs del
+  // propio diciembre. getArgDayRange fuerza el offset -03:00 explícito así
+  // da igual en qué huso corra el servidor.
+  const todayArg = getLocalDateString()
+  const [todayY, todayM] = todayArg.split("-").map(Number)
+  const defaultFromStr = `${todayY}-${String(todayM).padStart(2, "0")}-01`
+  const lastDayOfMonth = new Date(Date.UTC(todayY, todayM, 0)).getUTCDate()
+  const defaultToStr = `${todayY}-${String(todayM).padStart(2, "0")}-${String(lastDayOfMonth).padStart(2, "0")}`
+
+  const fromDate = getArgDayRange(params.from || defaultFromStr).from
+  const toDate = getArgDayRange(params.to || defaultToStr).to
 
   return (
     <div className="container mx-auto p-6">

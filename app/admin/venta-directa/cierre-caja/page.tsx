@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table"
 import Link from "next/link"
 import { ArrowLeft, ChevronLeft, ChevronRight, Wallet, Store } from "lucide-react"
-import { getLocalDateString, formatTimeLocal } from "@/lib/utils/dates"
+import { getLocalDateString, formatTimeLocal, getArgDayRange } from "@/lib/utils/dates"
 import { CierreCajaPrintButton } from "@/components/admin/cierre-caja-print-button"
 import { QuickCollectDebtDialog } from "@/components/admin/quick-collect-debt-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -50,10 +50,7 @@ export default async function CierreCajaVentaDirectaPage({
   if (!profile || profile.role !== "administrativo") redirect("/auth/login")
 
   const date = params.date || getLocalDateString()
-  const range = {
-    from: new Date(`${date}T00:00:00`),
-    to: new Date(`${date}T23:59:59.999`),
-  }
+  const range = getArgDayRange(date)
 
   const service = createDirectSalesService(supabase)
   const [kpis, sellerRanking, salesRaw] = await Promise.all([

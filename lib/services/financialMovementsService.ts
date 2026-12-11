@@ -1,4 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js"
+import { ARG_UTC_OFFSET } from "@/lib/utils/dates"
 
 export const FINANCIAL_MOVEMENTS_PER_PAGE = 25
 
@@ -68,8 +69,8 @@ class FinancialMovementsService {
 
   /** Aplica los filtros comunes a un query sobre la vista financial_movements. */
   private applyFilters(query: any, filters: FinancialMovementsFilters) {
-    if (filters.dateFrom) query = query.gte("date", `${filters.dateFrom}T00:00:00`)
-    if (filters.dateTo) query = query.lte("date", `${filters.dateTo}T23:59:59`)
+    if (filters.dateFrom) query = query.gte("date", `${filters.dateFrom}T00:00:00.000${ARG_UTC_OFFSET}`)
+    if (filters.dateTo) query = query.lte("date", `${filters.dateTo}T23:59:59.999${ARG_UTC_OFFSET}`)
     if (filters.source && filters.source !== "all") query = query.eq("source", filters.source)
     if (filters.direction && filters.direction !== "all") query = query.eq("direction", filters.direction)
     if (filters.channel && filters.channel !== "all") query = query.eq("channel", filters.channel)

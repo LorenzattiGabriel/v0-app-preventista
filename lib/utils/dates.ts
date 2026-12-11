@@ -15,6 +15,12 @@
 // Intl.DateTimeFormat con `timeZone: ARG_TIME_ZONE` explícito.
 
 export const ARG_TIME_ZONE = "America/Argentina/Cordoba"
+// Argentina no tiene horario de verano: el offset es siempre -03:00. Usarlo
+// explícito en los strings ISO que arman rangos de fecha para filtrar
+// queries es lo único que da el mismo resultado sin importar en qué huso
+// corra el runtime (a diferencia de parsear "YYYY-MM-DDTHH:mm:ss" sin
+// offset, que cada motor interpreta según su propio huso ambiental).
+export const ARG_UTC_OFFSET = "-03:00"
 
 const pad = (n: number) => String(n).padStart(2, "0")
 
@@ -75,3 +81,19 @@ export const formatDateTimeLocal = (
   const d = typeof date === "string" ? new Date(date) : date
   return d.toLocaleString("es-AR", { timeZone: ARG_TIME_ZONE, ...options })
 }
+
+/**
+ * Rango [00:00:00.000, 23:59:59.999] de un día (YYYY-MM-DD) EN HORARIO DE
+ * ARGENTINA, como instantes UTC reales — para usar en .gte()/.lte() contra
+ * columnas timestamptz (created_at, delivered_at, etc).
+ *
+ * ⚠️ `new Date(\`${dateString}T00:00:00\`)` (sin offset) NO sirve para esto:
+ * se interpreta en el huso del runtime, que en Vercel es UTC. Una venta de
+ * las 21:04 ART de "ayer" cae a las 00:04 UTC de "hoy", y ese rango mal
+ * calculado la contaba como una venta de HOY en vez de ayer. Acá se fuerza
+ * el offset -03:00 explícito en el string, así da igual en cualquier huso.
+ */
+export const getArgDayRange = (dateString: string): { from: Date; to: Date } => ({
+  from: new Date(`${dateString}T00:00:00.000${ARG_UTC_OFFSET}`),
+  to: new Date(`${dateString}T23:59:59.999${ARG_UTC_OFFSET}`),
+})

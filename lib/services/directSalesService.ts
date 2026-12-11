@@ -14,6 +14,7 @@ import type { PaymentMethod } from "@/lib/types/database"
 import { toNum, calcAccountReceivable, pickPrimaryPaymentMethod } from "@/lib/utils/cart-calculations"
 import type { DirectSaleInput } from "@/lib/schemas/directSale.schema"
 import { fetchAllRows } from "@/lib/utils/supabase-pagination"
+import { formatDateLocal, getArgDayRange } from "@/lib/utils/dates"
 
 interface ConfirmSaleResult {
   orderId: string
@@ -341,17 +342,22 @@ export class DirectSalesService {
     const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
     const result: Array<{ month: string; sales: number; revenue: number }> = []
 
-    for (let i = 5; i >= 0; i--) {
-      const monthEnd = new Date(endDate)
-      monthEnd.setMonth(monthEnd.getMonth() - i)
-      monthEnd.setDate(1)
-      monthEnd.setHours(0, 0, 0, 0)
+    // Mes/año de referencia en horario de Argentina (no ambiental: setMonth/
+    // setDate/setHours operan sobre el huso del runtime, que en Vercel es
+    // UTC, y corrían el mes/rango 3hs para atrás).
+    const [endY, endM] = formatDateLocal(endDate).split("-").map(Number)
 
-      const monthStart = new Date(monthEnd)
-      const actualMonthEnd = new Date(monthEnd)
-      actualMonthEnd.setMonth(actualMonthEnd.getMonth() + 1)
-      actualMonthEnd.setDate(0)
-      actualMonthEnd.setHours(23, 59, 59, 999)
+    for (let i = 5; i >= 0; i--) {
+      const totalMonths = endY * 12 + (endM - 1) - i
+      const y = Math.floor(totalMonths / 12)
+      const m = (totalMonths % 12) + 1 // 1-indexado
+
+      const monthStartStr = `${y}-${String(m).padStart(2, "0")}-01`
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
+      const monthEndStr = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`
+
+      const monthStart = getArgDayRange(monthStartStr).from
+      const actualMonthEnd = getArgDayRange(monthEndStr).to
 
       const buildQuery = () => {
         let q = this.supabase
@@ -368,7 +374,7 @@ export class DirectSalesService {
       const rows = await fetchAllRows(({ from, to }) => buildQuery().range(from, to))
 
       result.push({
-        month: `${monthNames[monthStart.getMonth()]} ${monthStart.getFullYear().toString().slice(-2)}`,
+        month: `${monthNames[m - 1]} ${String(y).slice(-2)}`,
         sales: rows.length,
         revenue: rows.reduce((s, r: any) => s + toNum(r.total), 0),
       })

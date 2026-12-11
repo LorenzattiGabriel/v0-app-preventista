@@ -1,6 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js"
 import { startOfMonth, endOfMonth, subMonths, format } from "date-fns"
-import { getLocalDateString, formatDateLocal } from "@/lib/utils/dates"
+import { getLocalDateString, formatDateLocal, getArgDayRange } from "@/lib/utils/dates"
 import { fetchAllRows } from "@/lib/utils/supabase-pagination"
 
 export interface OrdersReportData {
@@ -194,7 +194,7 @@ class ReportsService {
     // Orders by day (group by date)
     const ordersByDayMap = new Map<string, { orders: number; completed: number }>()
     orders?.forEach((order) => {
-      const dateKey = format(new Date(order.created_at), "yyyy-MM-dd")
+      const dateKey = formatDateLocal(new Date(order.created_at))
       const existing = ordersByDayMap.get(dateKey) || { orders: 0, completed: 0 }
       existing.orders++
       if (order.status === "ENTREGADO") {
@@ -520,18 +520,22 @@ class ReportsService {
     // Calculate last 6 months of data ending at endDate
     const monthlyDataMap = new Map<string, { orders: number; revenue: number }>()
 
-    // Get 6 months of data ending at endDate
+    // Get 6 months of data ending at endDate (en horario de Argentina: ver
+    // getArgDayRange — setMonth/setDate/setHours operan en el huso del
+    // runtime, que en Vercel es UTC, y corrían el mes 3hs para atrás)
+    const [endY, endM] = formatDateLocal(endDate).split("-").map(Number)
+
     for (let i = 5; i >= 0; i--) {
-      const monthEnd = new Date(endDate)
-      monthEnd.setMonth(monthEnd.getMonth() - i)
-      monthEnd.setDate(1)
-      monthEnd.setHours(0, 0, 0, 0)
-      
-      const monthStart = new Date(monthEnd)
-      const actualMonthEnd = new Date(monthEnd)
-      actualMonthEnd.setMonth(actualMonthEnd.getMonth() + 1)
-      actualMonthEnd.setDate(0)
-      actualMonthEnd.setHours(23, 59, 59, 999)
+      const totalMonths = endY * 12 + (endM - 1) - i
+      const y = Math.floor(totalMonths / 12)
+      const m = (totalMonths % 12) + 1 // 1-indexado
+
+      const monthStartStr = `${y}-${String(m).padStart(2, "0")}-01`
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
+      const monthEndStr = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`
+
+      const monthStart = getArgDayRange(monthStartStr).from
+      const actualMonthEnd = getArgDayRange(monthEndStr).to
 
       const orders = await fetchAllRows(({ from, to }) =>
         this.supabase
@@ -544,7 +548,7 @@ class ReportsService {
 
       // Format month name in Spanish
       const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-      const monthKey = `${monthNames[monthStart.getMonth()]} ${monthStart.getFullYear().toString().slice(-2)}`
+      const monthKey = `${monthNames[m - 1]} ${String(y).slice(-2)}`
 
       monthlyDataMap.set(monthKey, {
         orders: orders.length,
