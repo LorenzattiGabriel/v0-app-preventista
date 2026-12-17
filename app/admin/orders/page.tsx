@@ -18,6 +18,8 @@ interface SearchParams {
   requires_invoice?: string
   /** UUID del cliente: llega desde "Ver Todos" en la ficha del cliente */
   customer?: string
+  dateFrom?: string
+  dateTo?: string
 }
 
 interface PageProps {
@@ -61,6 +63,8 @@ export default async function AdminOrdersPage({ searchParams }: PageProps) {
     page: params.page ? parseInt(params.page) : 1,
     requires_invoice: params.requires_invoice === 'true' ? true : undefined,
     customer: params.customer,
+    dateFrom: params.dateFrom,
+    dateTo: params.dateTo,
   })
 
   // Fetch statistics

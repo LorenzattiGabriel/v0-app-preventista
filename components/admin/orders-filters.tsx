@@ -31,6 +31,8 @@ export function OrdersFilters({ basePath = '/admin/orders' }: OrdersFiltersProps
   const [search, setSearch] = useState(searchParams.get('search') || '')
   const [status, setStatus] = useState(searchParams.get('status') || 'all')
   const [priority, setPriority] = useState(searchParams.get('priority') || 'all')
+  const [dateFrom, setDateFrom] = useState(searchParams.get('dateFrom') || '')
+  const [dateTo, setDateTo] = useState(searchParams.get('dateTo') || '')
 
   // Filtros de contexto que NO maneja este componente y hay que preservar:
   // `customer` llega desde "Ver Todos" en la ficha del cliente y
@@ -52,6 +54,8 @@ export function OrdersFilters({ basePath = '/admin/orders' }: OrdersFiltersProps
     if (search.trim()) params.set('search', search.trim())
     if (status && status !== 'all') params.set('status', status)
     if (priority && priority !== 'all') params.set('priority', priority)
+    if (dateFrom) params.set('dateFrom', dateFrom)
+    if (dateTo) params.set('dateTo', dateTo)
 
     // Reset to page 1 when filtering
     params.set('page', '1')
@@ -65,6 +69,8 @@ export function OrdersFilters({ basePath = '/admin/orders' }: OrdersFiltersProps
     setSearch('')
     setStatus('all')
     setPriority('all')
+    setDateFrom('')
+    setDateTo('')
 
     // Limpiar los filtros no saca del contexto del cliente: para eso está
     // "Quitar filtro" en el banner de arriba.
@@ -76,7 +82,8 @@ export function OrdersFilters({ basePath = '/admin/orders' }: OrdersFiltersProps
     })
   }
 
-  const hasActiveFilters = search || (status && status !== 'all') || (priority && priority !== 'all')
+  const hasActiveFilters =
+    search || (status && status !== 'all') || (priority && priority !== 'all') || dateFrom || dateTo
 
   return (
     <div className="space-y-4">
@@ -123,6 +130,25 @@ export function OrdersFilters({ basePath = '/admin/orders' }: OrdersFiltersProps
             ))}
           </SelectContent>
         </Select>
+
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground whitespace-nowrap">Fecha de pedido:</span>
+          <Input
+            type="date"
+            className="w-full sm:w-[150px]"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            aria-label="Fecha de pedido desde"
+          />
+          <span className="text-sm text-muted-foreground">a</span>
+          <Input
+            type="date"
+            className="w-full sm:w-[150px]"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            aria-label="Fecha de pedido hasta"
+          />
+        </div>
 
         <Button onClick={handleFilter} disabled={isPending}>
           <Search className="h-4 w-4 mr-2" />

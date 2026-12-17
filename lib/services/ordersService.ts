@@ -12,6 +12,11 @@ export interface OrderFilters {
   requires_invoice?: boolean
   /** UUID del cliente: lista sólo sus pedidos (lo usa "Ver Todos" desde la ficha) */
   customer?: string
+  /** Rango por fecha de pedido (order_date), 'YYYY-MM-DD'. order_date es DATE
+   * (no timestamptz), así que comparar el string directo no tiene el problema
+   * de huso horario de los timestamptz — ver lib/utils/dates.ts. */
+  dateFrom?: string
+  dateTo?: string
 }
 
 /**
@@ -35,7 +40,7 @@ export class OrdersService {
    * Fetch orders with filters and pagination
    */
   async getOrders(filters: OrderFilters = {}): Promise<PaginatedOrders> {
-    const { status, priority, search, page = 1, requires_invoice, customer } = filters
+    const { status, priority, search, page = 1, requires_invoice, customer, dateFrom, dateTo } = filters
     const from = (page - 1) * ORDERS_PER_PAGE
     const to = from + ORDERS_PER_PAGE - 1
 
@@ -71,7 +76,11 @@ export class OrdersService {
       )
 
     // Apply filters
-    query = this.applyFilters(query, { status, priority, search, requires_invoice, customer }, matchingCustomerIds)
+    query = this.applyFilters(
+      query,
+      { status, priority, search, requires_invoice, customer, dateFrom, dateTo },
+      matchingCustomerIds,
+    )
 
     // Execute query with pagination
     const { data: orders, error, count } = await query
@@ -125,10 +134,18 @@ export class OrdersService {
     filters: Omit<OrderFilters, 'page'>,
     matchingCustomerIds: string[] | null = null
   ) {
-    const { status, priority, search, requires_invoice, customer } = filters
+    const { status, priority, search, requires_invoice, customer, dateFrom, dateTo } = filters
 
     if (customer) {
       query = query.eq('customer_id', customer)
+    }
+
+    if (dateFrom) {
+      query = query.gte('order_date', dateFrom)
+    }
+
+    if (dateTo) {
+      query = query.lte('order_date', dateTo)
     }
 
     if (status && status !== 'all') {
