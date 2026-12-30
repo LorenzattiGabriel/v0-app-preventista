@@ -10,6 +10,7 @@ import {
   type CierreCajaPaymentRow,
   type CierreCajaSellerRow,
   type CierreCajaSaleRow,
+  type CierreCajaCreditNoteRow,
 } from "@/lib/cierre-caja-generator"
 
 interface Props {
@@ -19,15 +20,16 @@ interface Props {
   paymentBreakdown: CierreCajaPaymentRow[]
   sellerRanking: CierreCajaSellerRow[]
   sales: CierreCajaSaleRow[]
+  creditNotesToday?: CierreCajaCreditNoteRow[]
 }
 
-export function CierreCajaPrintButton({ date, dateLabel, totals, paymentBreakdown, sellerRanking, sales }: Props) {
+export function CierreCajaPrintButton({ date, dateLabel, totals, paymentBreakdown, sellerRanking, sales, creditNotesToday = [] }: Props) {
   const [loading, setLoading] = useState(false)
 
   const handlePrint = async () => {
     setLoading(true)
     try {
-      const doc = await generateCierreCajaPDF(dateLabel, totals, paymentBreakdown, sellerRanking, sales)
+      const doc = await generateCierreCajaPDF(dateLabel, totals, paymentBreakdown, sellerRanking, sales, creditNotesToday)
       doc.save(`Cierre_Caja_VentaDirecta_${date}.pdf`)
     } catch {
       toast.error("Error al generar el PDF")

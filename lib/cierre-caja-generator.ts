@@ -23,6 +23,15 @@ export interface CierreCajaSellerRow {
   revenue: number
 }
 
+export interface CierreCajaCreditNoteRow {
+  creditNoteNumber: string
+  customerName: string
+  orderNumber: string
+  reason: string
+  affectsAccount: boolean
+  amount: number
+}
+
 export interface CierreCajaSaleRow {
   orderNumber: string
   createdAt: string
@@ -42,6 +51,7 @@ export async function generateCierreCajaPDF(
   paymentBreakdown: CierreCajaPaymentRow[],
   sellerRanking: CierreCajaSellerRow[],
   sales: CierreCajaSaleRow[],
+  creditNotesToday: CierreCajaCreditNoteRow[] = [],
 ): Promise<jsPDF> {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const pageW = doc.internal.pageSize.width
@@ -156,6 +166,58 @@ export async function generateCierreCajaPDF(
       y += 5.5
     })
     y += 4
+  }
+
+  // ---- NOTAS DE CRÉDITO DEL DÍA ----
+  // Emitidas HOY sobre ventas directas, sin importar cuándo se vendió el
+  // pedido original — no se descuentan del total vendido de arriba (ese es
+  // el total del día en que se vendió, no en que se emitió la NC).
+  if (creditNotesToday.length > 0) {
+    if (y > pageH - 40) {
+      doc.addPage()
+      y = 16
+    }
+    doc.setFont("helvetica", "bold")
+    doc.setFontSize(10)
+    doc.text("Notas de crédito del día", ml, y)
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(8)
+    doc.setTextColor(120)
+    doc.text(
+      `Total: ${fmtMoney(creditNotesToday.reduce((sum, n) => sum + n.amount, 0))}`,
+      pageW - mr,
+      y,
+      { align: "right" },
+    )
+    doc.setTextColor(0)
+    y += 6
+
+    creditNotesToday.forEach((n) => {
+      if (y > pageH - 20) {
+        doc.addPage()
+        y = 16
+      }
+      doc.setFont("helvetica", "bold")
+      doc.setFontSize(8.5)
+      doc.setTextColor(20)
+      doc.text(`${n.creditNoteNumber} · ${n.customerName}`, ml + 2, y)
+      doc.setFont("helvetica", "bold")
+      doc.setTextColor(0)
+      doc.text(fmtMoney(n.amount), pageW - mr, y, { align: "right" })
+      y += 4
+      doc.setFont("helvetica", "normal")
+      doc.setFontSize(7.5)
+      doc.setTextColor(100)
+      doc.text(
+        `Pedido ${n.orderNumber} · ${n.reason} · ${n.affectsAccount ? "afecta cuenta corriente" : "no afecta cuenta corriente"}`,
+        ml + 2,
+        y,
+        { maxWidth: usable - 4 },
+      )
+      doc.setTextColor(0)
+      y += 6
+    })
+    y += 2
   }
 
   // ---- TABLA DE VENTAS ----

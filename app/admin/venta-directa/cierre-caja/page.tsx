@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { createDirectSalesService } from "@/lib/services/directSalesService"
+import { createCreditNotesService } from "@/lib/services/creditNotesService"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import Link from "next/link"
-import { ArrowLeft, ChevronLeft, ChevronRight, Wallet, Store } from "lucide-react"
+import { ArrowLeft, ChevronLeft, ChevronRight, Wallet, Store, FileMinus } from "lucide-react"
 import { getLocalDateString, formatTimeLocal, getArgDayRange } from "@/lib/utils/dates"
 import { CierreCajaPrintButton } from "@/components/admin/cierre-caja-print-button"
 import { QuickCollectDebtDialog } from "@/components/admin/quick-collect-debt-dialog"
@@ -53,10 +54,15 @@ export default async function CierreCajaVentaDirectaPage({
   const range = getArgDayRange(date)
 
   const service = createDirectSalesService(supabase)
-  const [kpis, sellerRanking, salesRaw] = await Promise.all([
+  const creditNotesService = createCreditNotesService(supabase)
+  const [kpis, sellerRanking, salesRaw, creditNotesToday] = await Promise.all([
     service.getKPIs({ channel: "venta_directa", range }),
     service.getSellerRanking(range),
     service.listSales({ from: range.from, to: range.to, limit: 500 }),
+    // Notas de crédito EMITIDAS este día (no importa cuándo se vendió el
+    // pedido original) — para que el cierre de caja del día en que se emite
+    // la vea, sin tocar el total vendido del día en que se vendió.
+    creditNotesService.listByDateRangeAndOrderType(range.from, range.to, "local"),
   ])
 
   // listSales no filtra CANCELADO (tiene sentido para el historial del
@@ -150,6 +156,14 @@ export default async function CierreCajaVentaDirectaPage({
                 total: s.total,
                 paymentMethod: s.payment_method || "—",
                 paymentLines: paymentLinesOf(s),
+              }))}
+              creditNotesToday={creditNotesToday.map((n) => ({
+                creditNoteNumber: n.creditNoteNumber,
+                customerName: n.customerName,
+                orderNumber: n.orderNumber,
+                reason: n.reason,
+                affectsAccount: n.affectsAccount,
+                amount: n.amount,
               }))}
             />
           </div>
@@ -246,6 +260,41 @@ export default async function CierreCajaVentaDirectaPage({
               )}
             </CardContent>
           </Card>
+
+          {creditNotesToday.length > 0 && (
+            <Card className="border-orange-200 dark:border-orange-900">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileMinus className="h-5 w-5 text-orange-600" />
+                  Notas de crédito del día
+                </CardTitle>
+                <CardDescription>
+                  Emitidas hoy sobre ventas directas (de cualquier día) · total{" "}
+                  {fmtMoney(creditNotesToday.reduce((sum, n) => sum + n.amount, 0))}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {creditNotesToday.map((n) => (
+                    <div key={n.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-orange-50/50 dark:bg-orange-950/10">
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {n.creditNoteNumber} · {n.customerName}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          Pedido {n.orderNumber} · {n.reason}
+                          {n.affectsAccount ? " · afecta cuenta corriente" : " · no afecta cuenta corriente"}
+                        </p>
+                      </div>
+                      <span className="font-bold text-orange-700 dark:text-orange-400 shrink-0">
+                        {fmtMoney(n.amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

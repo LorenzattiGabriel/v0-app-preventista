@@ -285,6 +285,57 @@ class CreditNotesService {
     }
     return (data ?? []) as CreditNote[]
   }
+
+  /**
+   * Notas de crédito EMITIDAS en un rango de fechas (día del cierre de caja),
+   * sobre pedidos de un order_type puntual (ej. 'local' = venta directa).
+   * No importa cuándo se vendió el pedido original — lo que importa acá es
+   * cuándo se emitió la NC, para que el cierre de caja del día en que se
+   * emite la vea, sin tocar el total vendido del día en que se vendió.
+   */
+  async listByDateRangeAndOrderType(
+    from: Date,
+    to: Date,
+    orderType: string,
+  ): Promise<CreditNoteForDay[]> {
+    const { data, error } = await this.supabase
+      .from("credit_notes")
+      .select(
+        "id, credit_note_number, amount, resolution_type, affects_account, reason, created_at, customers(commercial_name), orders!inner(order_number, order_type)",
+      )
+      .eq("orders.order_type", orderType)
+      .gte("created_at", from.toISOString())
+      .lte("created_at", to.toISOString())
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("[creditNotes] Error al listar por rango de fechas", error)
+      return []
+    }
+    return (data ?? []).map((row: any) => ({
+      id: row.id,
+      creditNoteNumber: row.credit_note_number,
+      amount: Number(row.amount) || 0,
+      resolutionType: row.resolution_type,
+      affectsAccount: row.affects_account,
+      reason: row.reason,
+      createdAt: row.created_at,
+      customerName: row.customers?.commercial_name || "—",
+      orderNumber: row.orders?.order_number || "—",
+    }))
+  }
+}
+
+export interface CreditNoteForDay {
+  id: string
+  creditNoteNumber: string
+  amount: number
+  resolutionType: CreditNoteResolution
+  affectsAccount: boolean
+  reason: string
+  createdAt: string
+  customerName: string
+  orderNumber: string
 }
 
 export function createCreditNotesService(supabase: SupabaseClient) {
