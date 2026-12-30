@@ -29,7 +29,11 @@ export interface CierreCajaSaleRow {
   sellerName: string
   customerName: string
   total: number
+  /** Método principal (compat, por si alguna vez no viene paymentLines). */
   paymentMethod: string
+  /** Líneas de pago reales: 1 sola si fue un único método, 2+ si fue split
+   * (ej. Efectivo + Transferencia) — ahí se muestran todas, no solo la principal. */
+  paymentLines?: { method: string; amount: number }[]
 }
 
 export async function generateCierreCajaPDF(
@@ -230,11 +234,19 @@ export async function generateCierreCajaPDF(
   }
 
   for (const s of sales) {
-    checkPageBreak(rowH)
+    const lines = s.paymentLines && s.paymentLines.length > 0
+      ? s.paymentLines
+      : [{ method: s.paymentMethod, amount: s.total }]
+    const isSplit = lines.length > 1
+    // Pago dividido (ej. Efectivo + Transferencia): la fila crece para mostrar
+    // cada método con su monto, en vez de esconder todo menos el principal.
+    const thisRowH = isSplit ? rowH + (lines.length - 1) * 3.2 : rowH
+
+    checkPageBreak(thisRowH)
 
     if (rowIndex % 2 === 0) {
       doc.setFillColor(250, 250, 250)
-      doc.rect(ml, y - 4.2, usable, rowH, "F")
+      doc.rect(ml, y - 4.2, usable, thisRowH, "F")
     }
 
     doc.setFont("helvetica", "normal")
@@ -245,11 +257,25 @@ export async function generateCierreCajaPDF(
     doc.text(fitText(s.orderNumber, colCliente - colPedido - 4), colPedido + 2, y)
     doc.text(fitText(s.customerName, colVendedor - colCliente - 4), colCliente + 2, y)
     doc.text(fitText(s.sellerName, colMetodo - colVendedor - 4), colVendedor + 2, y)
-    doc.text(fitText(s.paymentMethod, colTotal - colMetodo - 24), colMetodo + 2, y)
+
+    if (isSplit) {
+      doc.setFontSize(6)
+      lines.forEach((l, i) => {
+        doc.text(
+          fitText(`${l.method} ${fmtMoney(l.amount)}`, colTotal - colMetodo - 24),
+          colMetodo + 2,
+          y + i * 3.2,
+        )
+      })
+      doc.setFontSize(7)
+    } else {
+      doc.text(fitText(lines[0].method, colTotal - colMetodo - 24), colMetodo + 2, y)
+    }
+
     doc.setFont("helvetica", "bold")
     doc.text(fmtMoney(s.total), colTotal, y, { align: "right" })
 
-    y += rowH
+    y += thisRowH
     rowIndex++
   }
 

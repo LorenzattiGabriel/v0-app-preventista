@@ -86,18 +86,22 @@ export default async function CierreCajaVentaDirectaPage({
     (paymentsRaw || []).map((p) => [p.order_id, Number(p.balance_due) || 0]),
   )
 
-  // Monto de la venta que fue "a cuenta corriente" (puede ser todo o una parte,
-  // si hubo pago mixto). Misma lógica que el desglose de KPIs.
-  const accountPortion = (s: (typeof sales)[number]): number => {
-    const lines = Array.isArray(s.payment_methods_json) && s.payment_methods_json.length > 0
-      ? s.payment_methods_json
+  // Líneas de pago de una venta: si hubo split (payment_methods_json con 2+
+  // métodos, ej. Efectivo + Transferencia) devuelve cada línea por separado;
+  // si no, una sola línea con el método principal.
+  const paymentLinesOf = (s: (typeof sales)[number]): { method: string; amount: number }[] =>
+    Array.isArray(s.payment_methods_json) && s.payment_methods_json.length > 0
+      ? s.payment_methods_json.map((l: any) => ({ method: l.method, amount: Number(l.amount) || 0 }))
       : s.payment_method
         ? [{ method: s.payment_method, amount: s.total }]
         : []
-    return lines
-      .filter((l: any) => l.method === "Cuenta Corriente")
-      .reduce((sum: number, l: any) => sum + (Number(l.amount) || 0), 0)
-  }
+
+  // Monto de la venta que fue "a cuenta corriente" (puede ser todo o una parte,
+  // si hubo pago mixto). Misma lógica que el desglose de KPIs.
+  const accountPortion = (s: (typeof sales)[number]): number =>
+    paymentLinesOf(s)
+      .filter((l) => l.method === "Cuenta Corriente")
+      .reduce((sum, l) => sum + l.amount, 0)
 
   const paymentBreakdown = [...kpis.paymentBreakdown].sort((a, b) => b.amount - a.amount)
 
@@ -145,6 +149,7 @@ export default async function CierreCajaVentaDirectaPage({
                 customerName: s.customer?.commercial_name || "Consumidor final",
                 total: s.total,
                 paymentMethod: s.payment_method || "—",
+                paymentLines: paymentLinesOf(s),
               }))}
             />
           </div>
@@ -276,7 +281,20 @@ export default async function CierreCajaVentaDirectaPage({
                           <TableCell>{s.created_by ? nameById.get(s.created_by) || "—" : "—"}</TableCell>
                           <TableCell>
                             <div className="flex flex-col gap-1">
-                              <span>{s.payment_method || "—"}</span>
+                              {(() => {
+                                const lines = paymentLinesOf(s)
+                                return lines.length > 1 ? (
+                                  <div className="flex flex-col">
+                                    {lines.map((l, i) => (
+                                      <span key={i} className="text-xs">
+                                        {l.method} <span className="text-muted-foreground">{fmtMoney(l.amount)}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span>{lines[0]?.method || "—"}</span>
+                                )
+                              })()}
                               {accountPortion(s) > 0.005 && s.customer?.id && (
                                 (balanceDueByOrder.get(s.id) ?? 0) > 0.005 ? (
                                   <QuickCollectDebtDialog
